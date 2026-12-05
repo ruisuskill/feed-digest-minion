@@ -137,6 +137,8 @@ feeds.example.yml        starter feed list
 
 ## Notes and limits
 
+* One run hands at most 12 new items to the agent (`MAX_ITEMS_PER_RUN`).
+  Anything beyond that stays unseen and is picked up by the next run.
 * Feed summaries come from the feed itself; the agent does not fetch full
   article text in v0.1.0. Judgement quality is bounded by summary quality.
 * A 3B local model is slow and occasionally wanders off-format; the

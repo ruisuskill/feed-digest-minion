@@ -47,6 +47,11 @@ TASK_TEMPLATE = """Prepare today's digest ({date_str}).
 There are {count} new items waiting. Use list_items to review them, then
 write and save the digest with save_digest as instructed."""
 
+# One run hands at most this many new items to the agent. Anything beyond
+# the cap stays unseen and is picked up by the next run, so a busy day
+# degrades into two digests instead of one oversized (and slow) turn.
+MAX_ITEMS_PER_RUN = 12
+
 
 @dataclass
 class RunReport:
@@ -116,17 +121,23 @@ def run_digest(
     state = SeenState.load(state_path)
     report = RunReport()
 
-    new_items, errors = collect_new_items(feed_urls, state)
+    all_new_items, errors = collect_new_items(feed_urls, state)
     report.feed_errors = errors
     for err in errors:
         print(f"[feeds] {err}", file=sys.stderr)
-    report.new_items = len(new_items)
-    if not new_items:
+    report.new_items = len(all_new_items)
+    if not all_new_items:
         print("No new items in any feed; nothing to digest.")
         state.touch_run()
         state.save(state_path)
         return report
 
+    new_items = all_new_items[:MAX_ITEMS_PER_RUN]
+    if len(new_items) < len(all_new_items):
+        print(
+            f"[run] {len(all_new_items)} new items; this run takes the first "
+            f"{len(new_items)}, the rest stay unseen for the next run."
+        )
     workspace = DigestWorkspace(new_items, out_dir, date_str)
     callback = make_approval_callback(auto_approve)
     session_id = f"feed-digest-{date_str}"

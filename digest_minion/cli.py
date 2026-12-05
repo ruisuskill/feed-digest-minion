@@ -9,11 +9,37 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 import yaml
 
 from .agent import run_digest
+
+
+def _sanitize_no_proxy() -> None:
+    """Drop bracketed IPv6 literals (``[fd00::1]``) from NO_PROXY/no_proxy.
+
+    Found the hard way (see WHAT_WE_LEARNED.md): with such an entry present,
+    a provider call to ``http://127.0.0.1:11434`` fails inside the HTTP stack
+    with ``InvalidURL: Invalid port: ':1]'`` -- the tail of the IPv6 entry is
+    parsed as a port. The entries are irrelevant for the local providers this
+    app talks to, so removing them (and saying so) is the safe workaround
+    until the parser is fixed upstream.
+    """
+    for var in ("NO_PROXY", "no_proxy"):
+        raw = os.environ.get(var)
+        if not raw:
+            continue
+        entries = [e.strip() for e in raw.split(",")]
+        kept = [e for e in entries if not (e.startswith("[") and "]" in e)]
+        if len(kept) != len(entries):
+            os.environ[var] = ",".join(kept)
+            print(
+                f"[env] removed bracketed IPv6 entries from {var} "
+                "(they break local provider URLs; see WHAT_WE_LEARNED.md)",
+                file=sys.stderr,
+            )
 
 
 def load_feed_urls(path: str) -> list[str]:
@@ -59,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    _sanitize_no_proxy()
     feed_urls = load_feed_urls(args.feeds)
     if not feed_urls:
         print(f"no feeds found in {args.feeds}", file=sys.stderr)
