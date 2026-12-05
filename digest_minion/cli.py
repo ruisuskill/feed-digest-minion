@@ -83,6 +83,18 @@ def main(argv: list[str] | None = None) -> int:
         default=900,
         help="Per-turn timeout in seconds (default 900; local models can be slow)",
     )
+    parser.add_argument(
+        "--session",
+        default=None,
+        help="Session id to use (default: feed-digest-<date>). A fresh "
+        "session avoids the cost of a long accumulated context.",
+    )
+    parser.add_argument(
+        "--max-items",
+        type=int,
+        default=12,
+        help="Max new items handed to the agent per run (default 12)",
+    )
     args = parser.parse_args(argv)
 
     _sanitize_no_proxy()
@@ -98,6 +110,8 @@ def main(argv: list[str] | None = None) -> int:
         agent_id=args.agent,
         auto_approve=args.auto_approve,
         timeout_seconds=args.timeout,
+        session_id=args.session,
+        max_items=args.max_items,
     )
     if report.feed_errors:
         print(f"[feeds] {len(report.feed_errors)} feed(s) failed", file=sys.stderr)

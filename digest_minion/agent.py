@@ -129,6 +129,8 @@ def run_digest(
     auto_approve: str | None = None,
     timeout_seconds: int = 900,
     date_str: str | None = None,
+    session_id: str | None = None,
+    max_items: int = MAX_ITEMS_PER_RUN,
 ) -> RunReport:
     """Run one digest cycle. Returns a report; raises nothing for model errors."""
     date_str = date_str or date.today().isoformat()
@@ -146,7 +148,7 @@ def run_digest(
         state.save(state_path)
         return report
 
-    new_items = all_new_items[:MAX_ITEMS_PER_RUN]
+    new_items = all_new_items[:max_items]
     if len(new_items) < len(all_new_items):
         print(
             f"[run] {len(all_new_items)} new items; this run takes the first "
@@ -154,7 +156,10 @@ def run_digest(
         )
     workspace = DigestWorkspace(new_items, out_dir, date_str)
     callback = make_approval_callback(auto_approve)
-    session_id = f"feed-digest-{date_str}"
+    # Default: one session per day, so same-day runs share context. A long
+    # session makes every provider call slower on a local model (and keeps
+    # old refusals in context), so operators can override it.
+    session_id = session_id or f"feed-digest-{date_str}"
 
     # Completion is judged by the tool's side effect (workspace.saved_path),
     # not by the turn's status: save_digest can succeed and the turn can
