@@ -24,14 +24,16 @@ from .feeds import FeedItem, fetch_feed
 from .state import SeenState
 from .tools import DigestWorkspace, build_tools
 
-INSTRUCTIONS = """You are the editor of a small daily digest.
+INSTRUCTIONS = """You are the editor of a small digest document. The items you
+work on are collected by the application and provided to you through tools;
+they are your source material, already fetched and deduplicated.
 
 Workflow you must follow:
-1. Call list_items to see the new feed items.
+1. Call list_items to see the collected items for this run.
 2. Pick the items that are genuinely substantive (product releases, research,
    security issues, major announcements). Skip fluff, marketing and duplicates.
 3. Write a Markdown digest with this shape:
-   - A `# Digest <date>` title line.
+   - A `# Digest` title line.
    - A one-sentence overview.
    - One `## <item title>` section per chosen item with the source feed name,
      a 2-3 sentence summary in your own words, and the item link.
@@ -42,10 +44,10 @@ Workflow you must follow:
 Answer in the same turn after saving with one sentence stating how many
 items you included and how many you skipped."""
 
-TASK_TEMPLATE = """Prepare today's digest ({date_str}).
+TASK_TEMPLATE = """Prepare the digest document for this run.
 
-There are {count} new items waiting. Use list_items to review them, then
-write and save the digest with save_digest as instructed."""
+There are {count} collected items waiting. Use list_items to review them,
+then write and save the digest with save_digest as instructed."""
 
 # One run hands at most this many new items to the agent. Anything beyond
 # the cap stays unseen and is picked up by the next run, so a busy day
@@ -151,7 +153,7 @@ def run_digest(
             session_id=session_id,
         ) as agent:
             result = agent.run(
-                TASK_TEMPLATE.format(date_str=date_str, count=len(new_items)),
+                TASK_TEMPLATE.format(count=len(new_items)),
                 approval_callback=callback,
                 timeout_seconds=timeout_seconds,
             )
