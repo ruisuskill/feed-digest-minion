@@ -8,7 +8,8 @@ provider = local **Ollama 0.40.21** with **qwen2.5:3b** (fully offline, no API
 key, no cost), 4-core CPU-only sandbox (~8 GB RAM). Config produced by
 `openminion setup --provider ollama --model qwen2.5:3b --no-chat`, then tuned
 as noted. Every claim below comes from a logged run (`run1`–`run9`) or a CLI
-invocation during development; nothing is aspirational.
+invocation during development; nothing is aspirational. (Runs are numbered
+1–10 in §10.)
 
 ## 1. Agent execution (`Agent`, `agent.run`) — WORKS, with sharp edges
 
@@ -43,8 +44,12 @@ read-only.
 ## 3. Approval callback (`approval_callback`) — WORKS; mind the clock
 
 - Signature `approval_callback(tool_name, args, approval_id) -> bool` worked
-  in three modes: interactive `input()` prompt, `--auto-approve yes`,
-  `--auto-approve no`.
+  in interactive `input()` mode and in `--auto-approve yes` mode.
+  `--auto-approve no` was configured for two runs (6, 7), but those turns
+  never reached the tool call (guardrail refusal / turn timeout), so a live
+  denial was not captured; the deny branch is the same callback returning
+  `False`, and the app's no-save/no-state-change behaviour on missing
+  approval was verified in every failed run.
 - Interactive mode printed the tool name and an args preview, waited for the
   operator, and honoured the answer.
 - **Gotcha (run 8):** the approval wait counts against the turn's time
@@ -154,4 +159,4 @@ plus `run(timeout_seconds=...)`.
 | 7 | deny mode, fresh session, 6 items | Main turn timed out at 1500 s before reaching the tool |
 | 8 | interactive approval, recorded | Guardrail refusal → continuation turn reached `save_digest` → operator approved → budget expired before execution; no file |
 | 9 | auto-approve, fresh session | Guardrail refusal; continuation turn timed out at 1500 s |
-| 10 | auto-approve, fresh session, 2400 s budgets | (see repository history / examples) |
+| 10 | auto-approve, fresh session, 2400 s budgets | Killed mid-turn by an infrastructure restart of our sandbox; no file, no state change |
