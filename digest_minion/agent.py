@@ -38,9 +38,9 @@ Workflow you must follow:
    - One `## <item title>` section per chosen item with the source feed name,
      a 2-3 sentence summary in your own words, and the item link.
    - A closing `## Skipped` line naming how many items you left out.
-4. Call save_digest with the full Markdown and the guids you included.
-   save_digest writes a file and needs operator approval; if it is denied,
-   accept that and summarise what you would have written instead.
+4. Call save_digest exactly once, with the full Markdown and the guids you
+   included. save_digest writes a file and needs operator approval; if it
+   is denied, accept that and summarise what you would have written instead.
 Never narrate a plan instead of acting: a reply that only says what you
 will do next does not count. Your work is finished only when save_digest
 has been called (or explicitly denied).
@@ -156,6 +156,11 @@ def run_digest(
     callback = make_approval_callback(auto_approve)
     session_id = f"feed-digest-{date_str}"
 
+    # Completion is judged by the tool's side effect (workspace.saved_path),
+    # not by the turn's status: save_digest can succeed and the turn can
+    # still fail afterwards (run 5: the file was written, then the turn hit
+    # its time limit during wrap-up). So errors are recorded, not returned
+    # early, and the saved-file bookkeeping below always runs.
     try:
         with Agent(
             agent_id=agent_id,
@@ -192,10 +197,8 @@ def run_digest(
                 print(f"[agent follow-up] {followup.text}")
     except ProviderError as exc:
         print(f"provider failed: {exc.code}: {exc.message}", file=sys.stderr)
-        return report
     except TurnTimeoutError as exc:
         print(f"turn timed out: {exc}", file=sys.stderr)
-        return report
 
     report.saved_path = workspace.saved_path
     report.included = len(workspace.included_guids)
