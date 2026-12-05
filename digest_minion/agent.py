@@ -41,8 +41,20 @@ Workflow you must follow:
 4. Call save_digest with the full Markdown and the guids you included.
    save_digest writes a file and needs operator approval; if it is denied,
    accept that and summarise what you would have written instead.
+Never narrate a plan instead of acting: a reply that only says what you
+will do next does not count. Your work is finished only when save_digest
+has been called (or explicitly denied).
 Answer in the same turn after saving with one sentence stating how many
 items you included and how many you skipped."""
+
+# Sent (same session) when a turn ends without save_digest having run.
+# Small models often narrate the plan and stop; a focused continuation
+# turn is the reliable fix, and it exercises session continuity for real.
+NUDGE_TEMPLATE = """You have not saved anything yet: no digest file exists.
+
+Write the digest now from the items you already reviewed and call
+save_digest with the complete Markdown and the guids you included.
+Do not reply with a plan or a summary of intentions -- call the tool."""
 
 TASK_TEMPLATE = """Prepare the digest document for this run.
 
@@ -159,6 +171,16 @@ def run_digest(
             )
             report.stats = dict(result.stats or {})
             print(f"[agent] {result.text}")
+            nudges = 0
+            while not workspace.saved_path and nudges < 2:
+                nudges += 1
+                print(f"[run] no save yet; sending continuation turn {nudges}")
+                result = agent.run(
+                    NUDGE_TEMPLATE,
+                    approval_callback=callback,
+                    timeout_seconds=timeout_seconds,
+                )
+                print(f"[agent] {result.text}")
             if workspace.saved_path:
                 followup = agent.run(
                     "In the same digest you just saved, which single item is the "
