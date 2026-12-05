@@ -68,6 +68,15 @@ openminion setup --provider openrouter --model <model-id> --no-chat
 `openminion setup` writes `./.openminion/agents.json`; the Python SDK picks
 it up when you run from this directory.
 
+**Slow local models need two timeout raises** in `.openminion/agents.json`,
+or every turn dies before the model finishes (we learned this the hard
+way — see `WHAT_WE_LEARNED.md` §2):
+
+* `providers.ollama.timeout_seconds`: `60` → `900` (the per-request limit;
+  note that the same key inside `provider_config_overrides` had no effect)
+* `runtime.brain_turn_timeout_seconds`: `300` → `1800`, and
+  `runtime.chat_turn_timeout_seconds`: `90` → `1800`
+
 ## Run
 
 ```bash
@@ -87,9 +96,15 @@ python main.py --feeds feeds.yml --auto-approve no    # always deny: no file,
                                                       # items stay unseen
 ```
 
-Run it twice in a row: the second run reports "No new items" unless the
-feeds published something in between. That is the repeatability story —
+Items that were digested once are never served to the agent again: run it
+twice in a row and the second run either works through the next batch of
+new items or reports "No new items". That is the repeatability story —
 same input state, same outcome, no model involved in the bookkeeping.
+
+Useful operator options: `--max-items N` caps how many new items one run
+hands to the agent (default 12; small local models do better with fewer),
+and `--session ID` overrides the default `feed-digest-<date>` session —
+a fresh session avoids the slowdown of a long accumulated context.
 
 ## Tests
 
@@ -131,7 +146,8 @@ digest_minion/
   agent.py               the workflow: fetch -> dedupe -> turn -> write
   cli.py                 argparse CLI, feed-list loading
 tests/                   offline pytest suite
-examples/                a real digest produced by the demo run
+examples/                a real digest produced by an actual run
+                         (local qwen2.5:3b, auto-approved; unedited)
 feeds.example.yml        starter feed list
 ```
 
